@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tempero do chef – Meus Favoritos</title>
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+
+  <nav>
+    <a href="/index.html" class="nav-logo">Tempero do <span>Chef</span></a>
+    <ul class="nav-links" id="nav-dynamic"></ul>
+  </nav>
+
+  <div class="section">
+    <div class="section-header">
+      <h2 class="section-title">Meus Favoritos</h2>
+    </div>
+    <div class="cards-grid" id="favs-grid"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="/assets/scripts/app.js"></script>
+  <script>
+    async function init() {
+      renderNav();
+      const user = getUser();
+      if (!user) { window.location.href = '/login.html'; return; }
+
+      const favs = await getFavoritosUsuario();
+      const grid = document.getElementById('favs-grid');
+
+      if (favs.length === 0) {
+        grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="icon">♡</div>
+          <h2>Nenhum favorito ainda</h2>
+          <p>Explore as receitas e clique no coração para salvar.</p>
+          <br>
+          <a href="/index.html" class="btn btn-primary">Ver receitas</a>
+        </div>`;
+        return;
+      }
+
+      // Busca detalhes de cada receita favoritada
+      const receitas = await Promise.all(
+        favs.map(f => fetch(`${API}/receitas/${f.receitaId}`).then(r => r.json()))
+      );
+
+      grid.innerHTML = receitas.map(r => `
+      <div class="card" onclick="window.location.href='/detalhes.html?id=${r.id}'">
+        <img class="card-img" src="${r.imagem}" alt="${r.nome}">
+        <div class="card-body">
+          <div class="card-meta">
+            <span class="card-tag">${r.categoria}</span>
+            <button class="fav-btn ativo"
+              onclick="event.stopPropagation(); toggleFavorito('${r.id}', this).then(() => init())"
+              title="Remover favorito">♥</button>
+          </div>
+          <h3>${r.nome}</h3>
+          <p>${r.descricao}</p>
+          <div class="card-info">
+            <span>⏱ ${r.tempo}</span>
+            <span>👥 ${r.porcoes}</span>
+            <span>📊 ${r.dificuldade}</span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+    }
+
+    init();
+  </script>
+</body>
+
+</html>

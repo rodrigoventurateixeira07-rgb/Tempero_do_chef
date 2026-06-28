@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tempero do chef</title>
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+
+  <nav>
+    <a href="/index.html" class="nav-logo">Tempero do <span>Chef</span></a>
+    <ul class="nav-links" id="nav-dynamic"></ul>
+  </nav>
+
+  <!-- CARROSSEL -->
+  <section class="carousel-section" id="carousel-section">
+    <div class="carousel-inner" id="carousel-inner"></div>
+    <button class="carousel-btn prev" onclick="moverCarrossel(-1)">‹</button>
+    <button class="carousel-btn next" onclick="moverCarrossel(1)">›</button>
+    <div class="carousel-dots" id="carousel-dots"></div>
+  </section>
+
+  <!-- RECEITAS + PESQUISA -->
+  <div class="section">
+    <div class="section-header">
+      <h2 class="section-title">Todas as Receitas</h2>
+      <div class="search-bar">
+        <i class="fa fa-search"></i>
+        <input type="text" id="pesquisa" placeholder="Buscar receita..." oninput="pesquisar()">
+      </div>
+    </div>
+    <div class="cards-grid" id="cards-grid"></div>
+  </div>
+
+  <!-- GRÁFICO POR CATEGORIA -->
+  <section class="chart-section">
+    <div class="chart-inner">
+      <h2 class="chart-title">Receitas por Categoria</h2>
+      <div class="chart-bars" id="chart-bars"></div>
+    </div>
+  </section>
+
+  <!-- AUTOR -->
+  <section class="author-section">
+    <div class="author-inner">
+      <img src="https://ui-avatars.com/api/?name=Seu+Nome&background=e8622a&color=fff&size=80" alt="Autor"
+        class="author-avatar">
+      <div>
+        <div class="author-name">Rodrigo Ventura</div>
+        <div class="author-meta">Engenharia de Software · Turma Noite</div>
+        <div class="author-meta"></div>
+        <div class="author-socials">
+          <a href="https://github.com/rodrigoventurateixeira07-rgb"><i class="fab fa-github"></i></a>
+          <a href="https://www.linkedin.com/in/rodrigo-ventura-560237353/"><i class="fab fa-linkedin"></i></a>
+          <a href="https://www.instagram.com/rodrigo.venturat/"><i class="fab fa-instagram"></i></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+
+  <script src="/assets/scripts/app.js"></script>
+  <script>
+    let todasReceitas = [];
+    let currentSlide = 0;
+    let slides = [];
+
+    async function init() {
+      renderNav();
+      const res = await fetch(`${API}/receitas`);
+      todasReceitas = await res.json();
+
+      renderCarrossel(todasReceitas.filter(r => r.destaque));
+      renderCards(todasReceitas);
+      renderGrafico(todasReceitas);
+    }
+
+    // ── CARROSSEL ──
+    function renderCarrossel(destaques) {
+      slides = destaques;
+      const inner = document.getElementById('carousel-inner');
+      const dots = document.getElementById('carousel-dots');
+
+      inner.innerHTML = destaques.map(r => `
+      <div class="carousel-slide" onclick="window.location.href='/detalhes.html?id=${r.id}'">
+        <img src="${r.imagem}" alt="${r.nome}">
+        <div class="carousel-caption">
+          <span class="tag">${r.categoria}</span>
+          <h2>${r.nome}</h2>
+          <p>${r.descricao}</p>
+        </div>
+      </div>
+    `).join('');
+
+      dots.innerHTML = destaques.map((_, i) =>
+        `<span class="${i === 0 ? 'active' : ''}" onclick="irParaSlide(${i})"></span>`
+      ).join('');
+
+      setInterval(() => moverCarrossel(1), 4000);
+    }
+
+    function moverCarrossel(dir) {
+      currentSlide = (currentSlide + dir + slides.length) % slides.length;
+      irParaSlide(currentSlide);
+    }
+
+    function irParaSlide(i) {
+      currentSlide = i;
+      document.getElementById('carousel-inner').style.transform = `translateX(-${i * 100}%)`;
+      document.querySelectorAll('.carousel-dots span').forEach((d, idx) => {
+        d.classList.toggle('active', idx === i);
+      });
+    }
+
+    // ── CARDS ──
+    async function renderCards(receitas) {
+      const grid = document.getElementById('cards-grid');
+      const user = getUser();
+      let favIds = [];
+      if (user) {
+        const favs = await getFavoritosUsuario();
+        favIds = favs.map(f => f.receitaId);
+      }
+
+      if (receitas.length === 0) {
+        grid.innerHTML = `<p style="color:var(--text-muted);grid-column:1/-1">Nenhuma receita encontrada.</p>`;
+        return;
+      }
+
+      grid.innerHTML = receitas.map(r => {
+        const fav = favIds.includes(r.id);
+        return `
+        <div class="card" onclick="abrirDetalhes(event,'${r.id}')">
+          <img class="card-img" src="${r.imagem}" alt="${r.nome}">
+          <div class="card-body">
+            <div class="card-meta">
+              <span class="card-tag">${r.categoria}</span>
+              <button class="fav-btn ${fav ? 'ativo' : ''}"
+                onclick="event.stopPropagation(); toggleFavorito('${r.id}', this)"
+                title="Favoritar">
+                ${fav ? '♥' : '♡'}
+              </button>
+            </div>
+            <h3>${r.nome}</h3>
+            <p>${r.descricao}</p>
+            <div class="card-info">
+              <span>⏱ ${r.tempo}</span>
+              <span>👥 ${r.porcoes}</span>
+              <span>📊 ${r.dificuldade}</span>
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    function abrirDetalhes(e, id) {
+      window.location.href = `/detalhes.html?id=${id}`;
+    }
+
+    function pesquisar() {
+      const q = document.getElementById('pesquisa').value.toLowerCase();
+      const filtradas = todasReceitas.filter(r =>
+        r.nome.toLowerCase().includes(q) || r.descricao.toLowerCase().includes(q) || r.categoria.toLowerCase().includes(q)
+      );
+      renderCards(filtradas);
+    }
+
+    // ── GRÁFICO ──
+    function renderGrafico(receitas) {
+      const contagem = {};
+      receitas.forEach(r => { contagem[r.categoria] = (contagem[r.categoria] || 0) + 1; });
+      const max = Math.max(...Object.values(contagem));
+      const container = document.getElementById('chart-bars');
+
+      container.innerHTML = Object.entries(contagem).map(([cat, count]) => `
+      <div class="chart-row">
+        <span class="chart-label">${cat}</span>
+        <div class="chart-bar-wrap">
+          <div class="chart-bar" style="width: ${(count / max) * 100}%">
+            ${count} receita${count > 1 ? 's' : ''}
+          </div>
+        </div>
+      </div>
+    `).join('');
+    }
+
+    init();
+  </script>
+</body>
+
+</html>

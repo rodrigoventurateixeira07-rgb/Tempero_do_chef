@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tempero do chef – Receita</title>
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+
+  <nav>
+    <a href="/index.html" class="nav-logo">Tempero do <span>Chef</span></a>
+    <ul class="nav-links" id="nav-dynamic"></ul>
+  </nav>
+
+  <div id="conteudo"></div>
+
+  <div id="toast"></div>
+
+  <script src="/assets/scripts/app.js"></script>
+  <script>
+    async function init() {
+      renderNav();
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id');
+      if (!id) { window.location.href = '/index.html'; return; }
+
+      const res = await fetch(`${API}/receitas/${id}`);
+      if (!res.ok) { window.location.href = '/index.html'; return; }
+      const r = await res.json();
+
+      const fav = await isFavorito(r.id);
+
+      document.title = `ChefZone – ${r.nome}`;
+
+      document.getElementById('conteudo').innerHTML = `
+      <div class="detail-hero">
+        <img src="${r.imagem}" alt="${r.nome}">
+        <div class="detail-hero-content">
+          <span class="card-tag" style="font-size:0.75rem;background:var(--accent);color:#fff;padding:0.2rem 0.6rem;border-radius:4px;display:inline-block;margin-bottom:0.5rem">${r.categoria}</span>
+          <h1>${r.nome}</h1>
+          <p style="color:#ccc;max-width:600px">${r.descricao}</p>
+          <button class="fav-detail-btn ${fav ? 'ativo' : ''}" id="fav-btn" onclick="toggleFav('${r.id}')">
+            ${fav ? '♥ Favoritado' : '♡ Favoritar'}
+          </button>
+        </div>
+      </div>
+
+      <div class="detail-body">
+        <div class="detail-badges">
+          <span class="badge">⏱ ${r.tempo}</span>
+          <span class="badge">👥 ${r.porcoes}</span>
+          <span class="badge">📊 ${r.dificuldade}</span>
+        </div>
+
+        <div class="detail-grid">
+          <div class="detail-block">
+            <h2>Ingredientes</h2>
+            <ul>
+              ${r.ingredientes.split(',').map(i => `<li>${i.trim()}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="detail-block">
+            <h2>Modo de Preparo</h2>
+            <p>${r.modoPreparo}</p>
+          </div>
+        </div>
+      </div>
+    `;
+    }
+
+    async function toggleFav(id) {
+      const btn = document.getElementById('fav-btn');
+      await toggleFavorito(id, null);
+      const fav = await isFavorito(id);
+      btn.textContent = fav ? '♥ Favoritado' : '♡ Favoritar';
+      btn.classList.toggle('ativo', fav);
+    }
+
+    init();
+  </script>
+</body>
+
+</html>

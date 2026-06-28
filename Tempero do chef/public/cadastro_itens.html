@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tempero do chef – Cadastro de Receitas</title>
+  <link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+
+<body>
+
+  <nav>
+    <a href="/index.html" class="nav-logo">Tempero do <span>Chef</span></a>
+    <ul class="nav-links" id="nav-dynamic"></ul>
+  </nav>
+
+  <div class="crud-page">
+    <h1>Cadastro de Receitas</h1>
+
+    <div class="crud-form">
+      <h2 id="form-titulo">Nova Receita</h2>
+      <input type="hidden" id="edit-id">
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nome</label>
+          <input type="text" id="f-nome" placeholder="Nome da receita">
+        </div>
+        <div class="form-group">
+          <label for="f-categoria">Categoria</label>
+          <select id="f-categoria">
+            <option>Massas</option>
+            <option>Carnes</option>
+            <option>Saladas</option>
+            <option>Sobremesas</option>
+            <option>Internacional</option>
+            <option>Lanches</option>
+            <option>Brasileira</option>
+            <option>Sopas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Descrição</label>
+        <textarea id="f-descricao" placeholder="Breve descrição da receita"></textarea>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Tempo de Preparo</label>
+          <input type="text" id="f-tempo" placeholder="ex: 30 min">
+        </div>
+        <div class="form-group">
+          <label>Porções</label>
+          <input type="text" id="f-porcoes" placeholder="ex: 4 pessoas">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Dificuldade</label>
+          <select id="f-dificuldade">
+            <option>Fácil</option>
+            <option>Médio</option>
+            <option>Difícil</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Destaque?</label>
+          <select id="f-destaque">
+            <option value="false">Não</option>
+            <option value="true">Sim</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>URL da Imagem</label>
+        <input type="text" id="f-imagem" placeholder="https://...">
+      </div>
+
+      <div class="form-group">
+        <label>Ingredientes (separados por vírgula)</label>
+        <textarea id="f-ingredientes" placeholder="Farinha, ovos, leite..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Modo de Preparo</label>
+        <textarea id="f-preparo" placeholder="Descreva o passo a passo..."></textarea>
+      </div>
+
+      <div style="display:flex;gap:0.75rem">
+        <button class="btn btn-primary" onclick="salvar()">Salvar</button>
+        <button class="btn btn-outline" onclick="limparForm()">Cancelar</button>
+      </div>
+    </div>
+
+    <!-- LISTAGEM -->
+    <h2 style="font-family:'Playfair Display',serif;font-size:1.25rem;margin-bottom:1rem">Receitas Cadastradas</h2>
+    <table class="crud-table">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Categoria</th>
+          <th>Dificuldade</th>
+          <th>Destaque</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tabela-body"></tbody>
+    </table>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="/assets/scripts/app.js"></script>
+  <script>
+    async function init() {
+      renderNav();
+      const user = getUser();
+      if (!user || !user.admin) {
+        alert('Acesso restrito a administradores.');
+        window.location.href = '/index.html';
+        return;
+      }
+      carregarTabela();
+    }
+
+    async function carregarTabela() {
+      const res = await fetch(`${API}/receitas`);
+      const receitas = await res.json();
+      const tbody = document.getElementById('tabela-body');
+
+      tbody.innerHTML = receitas.map(r => `
+      <tr>
+        <td>${r.nome}</td>
+        <td>${r.categoria}</td>
+        <td>${r.dificuldade}</td>
+        <td>${r.destaque ? '⭐ Sim' : 'Não'}</td>
+        <td class="crud-actions">
+          <button class="btn btn-outline" style="padding:0.3rem 0.75rem;font-size:0.8rem" onclick="editar('${r.id}')">✏️ Editar</button>
+          <button class="btn btn-danger" style="padding:0.3rem 0.75rem;font-size:0.8rem" onclick="excluir('${r.id}')">🗑 Excluir</button>
+        </td>
+      </tr>
+    `).join('');
+    }
+
+    function limparForm() {
+      ['f-nome', 'f-descricao', 'f-tempo', 'f-porcoes', 'f-imagem', 'f-ingredientes', 'f-preparo'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('edit-id').value = '';
+      document.getElementById('f-destaque').value = 'false';
+      document.getElementById('form-titulo').textContent = 'Nova Receita';
+    }
+
+    async function editar(id) {
+      const res = await fetch(`${API}/receitas/${id}`);
+      const r = await res.json();
+
+      document.getElementById('edit-id').value = r.id;
+      document.getElementById('f-nome').value = r.nome;
+      document.getElementById('f-descricao').value = r.descricao;
+      document.getElementById('f-categoria').value = r.categoria;
+      document.getElementById('f-tempo').value = r.tempo;
+      document.getElementById('f-porcoes').value = r.porcoes;
+      document.getElementById('f-dificuldade').value = r.dificuldade;
+      document.getElementById('f-destaque').value = String(r.destaque);
+      document.getElementById('f-imagem').value = r.imagem;
+      document.getElementById('f-ingredientes').value = r.ingredientes;
+      document.getElementById('f-preparo').value = r.modoPreparo;
+      document.getElementById('form-titulo').textContent = 'Editar Receita';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function salvar() {
+      const id = document.getElementById('edit-id').value;
+      const dados = {
+        nome: document.getElementById('f-nome').value.trim(),
+        descricao: document.getElementById('f-descricao').value.trim(),
+        categoria: document.getElementById('f-categoria').value,
+        tempo: document.getElementById('f-tempo').value.trim(),
+        porcoes: document.getElementById('f-porcoes').value.trim(),
+        dificuldade: document.getElementById('f-dificuldade').value,
+        destaque: document.getElementById('f-destaque').value === 'true',
+        imagem: document.getElementById('f-imagem').value.trim(),
+        ingredientes: document.getElementById('f-ingredientes').value.trim(),
+        modoPreparo: document.getElementById('f-preparo').value.trim()
+      };
+
+      if (!dados.nome || !dados.descricao) { showToast('Preencha pelo menos nome e descrição.'); return; }
+
+      if (id) {
+        await fetch(`${API}/receitas/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...dados, id })
+        });
+        showToast('Receita atualizada!');
+      } else {
+        await fetch(`${API}/receitas`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(dados)
+        });
+        showToast('Receita cadastrada!');
+      }
+
+      limparForm();
+      carregarTabela();
+    }
+
+    async function excluir(id) {
+      if (!confirm('Excluir esta receita?')) return;
+      await fetch(`${API}/receitas/${id}`, { method: 'DELETE' });
+      showToast('Receita excluída.');
+      carregarTabela();
+    }
+
+    init();
+  </script>
+</body>
+
+</html>
